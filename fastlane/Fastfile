@@ -1,0 +1,88 @@
+require "base64"
+require "shellwords"
+require "tmpdir"
+require "json"
+require "open3"
+
+APP_ID = "com.rookiei1.mintwidget"
+TARGET_IDS = {"MintWidget" => APP_ID, "MintCards" => "#{APP_ID}.widget"}
+GROUP_ID = "group.#{APP_ID}"
+
+def mint_api
+  app_store_connect_api_key(
+    key_id: ENV.fetch("ASC_KEY_ID"), issuer_id: ENV.fetch("ASC_ISSUER_ID"),
+    key_filepath: File.join(ENV.fetch("RUNNER_TEMP"), "mint.p8"),
+    duration: 1200, in_house: false)
+end
+
+def verify_mint(path, team)
+  TARGET_IDS.values.zip([path, File.join(path,"PlugIns/MintCards.appex")]).each do |id, part|
+    UI.user_error!("Invalid signature") unless system("codesign","--verify","--strict",part)
+    raw, _, status = Open3.capture3("codesign","-d","--entitlements",":-",part)
+    UI.user_error!("Missing entitlements") unless status.success?
+    ent = Plist.parse_xml(raw)
+    UI.user_error!("Unexpected identity or group for #{id}") unless
+      ent["application-identifier"] == "#{team}.#{id}" &&
+      ent["com.apple.security.application-groups"] == [GROUP_ID] &&
+      !ent["get-task-allow"]
+  end
+end
+
+platform :ios do
+  lane :ship do
+    mode = ENV.fetch("MODE")
+    UI.user_error!("Invalid mode") unless %w[diagnose bootstrap release].include?(mode)
+    %w[ASC_KEY_ID ASC_ISSUER_ID ASC_PRIVATE_KEY APPLE_TEAM_ID].each do |name|
+      UI.user_error!("Missing #{name}") if ENV[name].to_s.strip.empty?
+    end
+    team = ENV.fetch("APPLE_TEAM_ID")
+    pem = ENV.delete("ASC_PRIVATE_KEY").strip.gsub('\n', "\n")
+    pem = Base64.strict_decode64(pem.delete("\r\n")) unless pem.start_with?("-----BEGIN")
+    File.open(File.join(ENV.fetch("RUNNER_TEMP"),"mint.p8"),"w",0600) { |f| f.puts(pem) }
+    key = mint_api
+    missing = []
+    TARGET_IDS.values.each do |id|
+      bid = Spaceship::ConnectAPI::BundleId.find(id)
+      if bid.nil?
+        missing << id
+      elsif !bid.get_capabilities.any? { |cap| cap.capability_type == "APP_GROUPS" }
+        missing << "App Groups: #{id}"
+      end
+    end
+    missing << "App Store Connect: #{APP_ID}" unless Spaceship::ConnectAPI::App.find(APP_ID)
+    UI.user_error!(missing.join(", ")) unless missing.empty?
+    UI.success("App IDs, App Groups capability and app record visible. Check group association before bootstrap.")
+    next if mode == "diagnose"
+    %w[MATCH_PASSWORD MATCH_GIT_URL MATCH_GIT_BASIC_AUTHORIZATION].each do |name|
+      UI.user_error!("Missing #{name}") if ENV[name].to_s.strip.empty?
+    end
+    repo = ENV.fetch("MATCH_GIT_URL")
+    UI.user_error!("Use private signing repository") unless repo.match?(%r{\Ahttps://github\.com/Rookiei1/[a-zA-Z0-9_-]+\.git\z}) && !repo.downcase.end_with?("/mintwidget.git")
+    setup_ci(keychain_name:"mint_ci",timeout:3600)
+    match(type:"appstore", platform:"ios", api_key:key, team_id:team,
+      app_identifier:TARGET_IDS.values, git_url:repo, git_branch:"signing-mintwidget",
+      git_basic_authorization:ENV.fetch("MATCH_GIT_BASIC_AUTHORIZATION"),
+      readonly:mode == "release", force:mode == "bootstrap")
+    next if mode == "bootstrap"
+    profiles = {}
+    TARGET_IDS.each do |target,id|
+      profiles[id] = "match AppStore #{id}"
+      update_code_signing_settings(use_automatic_signing:false, path:"MintWidget.xcodeproj",
+        targets:[target], team_id:team, code_sign_identity:"Apple Distribution",profile_name:profiles[id])
+    end
+    number = (latest_testflight_build_number(api_key:mint_api, app_identifier:APP_ID,
+      version:"1.0.0", initial_build_number:0) + 1).to_i
+    archive = File.join(ENV.fetch("RUNNER_TEMP"),"MintWidget.xcarchive")
+    ipa = build_app(scheme:"MintWidget", configuration:"Release", clean:true,
+      archive_path:archive, output_directory:"output", output_name:"MintWidget.ipa",
+      xcargs:"CURRENT_PROJECT_VERSION=#{number}", export_method:"app-store",
+      export_options:{signingStyle:"manual",teamID:team,provisioningProfiles:profiles,manageAppVersionAndBuildNumber:false})
+    verify_mint(File.join(archive,"Products/Applications/MintWidget.app"),team)
+    Dir.mktmpdir do |dir|
+      UI.user_error!("Invalid IPA") unless system("unzip","-q",ipa,"-d",dir)
+      verify_mint(File.join(dir,"Payload/MintWidget.app"),team)
+    end
+    upload_to_testflight(api_key:mint_api, ipa:ipa, app_identifier:APP_ID,
+      skip_waiting_for_build_processing:false, skip_submission:true)
+  end
+end

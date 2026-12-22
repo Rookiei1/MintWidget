@@ -1,0 +1,54 @@
+name: TestFlight
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [diagnose, bootstrap, release]
+        required: true
+        default: diagnose
+permissions:
+  contents: read
+concurrency:
+  group: mintwidget-signing
+  cancel-in-progress: false
+jobs:
+  apple:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Rookiei1/MintWidget' && github.actor == 'Rookiei1'
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+      - name: Prepare tools
+        run: |
+          set -eu
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)/Contents/Developer"
+          xcodebuild -version
+          test "$(xcrun --sdk iphoneos --show-sdk-version | cut -d. -f1)" -ge 26
+          gem install fastlane -v 2.241.0 --no-document
+          if [[ "${{ inputs.mode }}" != diagnose ]]; then
+            which xcodegen || brew install xcodegen
+            xcodegen generate
+          fi
+      - name: Apple
+        env:
+          MODE: ${{ inputs.mode }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_PRIVATE_KEY: ${{ secrets.ASC_PRIVATE_KEY }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          MATCH_PASSWORD: ${{ secrets.MATCH_PASSWORD_NEXT }}
+          MATCH_GIT_URL: ${{ secrets.MATCH_GIT_URL }}
+          MATCH_GIT_BASIC_AUTHORIZATION: ${{ secrets.MATCH_GIT_BASIC_AUTHORIZATION }}
+          FASTLANE_SKIP_UPDATE_CHECK: '1'
+        run: fastlane ios ship
+      - name: Remove temporary signing files
+        if: always()
+        run: |
+          security delete-keychain mint_ci.keychain || true
+          rm -f "$RUNNER_TEMP/mint.p8"
