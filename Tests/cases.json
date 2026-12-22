@@ -1,0 +1,122 @@
+[
+  {
+    "valid": true,
+    "input": "{\"title\":\"A\",\"value\":\"B\"}"
+  },
+  {
+    "valid": true,
+    "input": "{\"title\":\"今日天气\",\"value\":\"晴 25°C\",\"mode\":\"text\"}"
+  },
+  {
+    "valid": true,
+    "input": "{\"title\":\"一二三四五六七八九十一二三四五六七八九十\",\"value\":\"12345678901234567890123456789012\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"一二三四五六七八九十一二三四五六七八九十一\",\"value\":\"B\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"123456789012345678901234567890123\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"\",\"value\":\"B\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"   \",\"value\":\"B\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"   \"}"
+  },
+  {
+    "valid": true,
+    "input": "{\"title\":\"进度\",\"value\":\"0%\",\"progress\":0}"
+  },
+  {
+    "valid": true,
+    "input": "{\"title\":\"进度\",\"value\":\"100%\",\"progress\":1,\"colors\":[\"#FF0000\",\"#00FF00\"],\"mode\":\"date\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"progress\":-0.01}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"progress\":1.01}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"progress\":\"0.5\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"progress\":true}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"progress\":null}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"colors\":[\"#GGGGGG\",\"#123456\"]}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"colors\":[\"#123456\"]}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"colors\":[\"123456\",\"#ABCDEF\"]}"
+  },
+  {
+    "valid": true,
+    "input": "{\"title\":\"倒计时\",\"value\":\"还有 10 天\",\"mode\":\"countdown\",\"target\":\"2024-02-29\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"倒计时\",\"value\":\"还有 10 天\",\"mode\":\"countdown\",\"target\":\"2023-02-29\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"倒计时\",\"value\":\"还有 10 天\",\"mode\":\"countdown\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"倒计时\",\"value\":\"还有 10 天\",\"mode\":\"countdown\",\"target\":\"2024-13-01\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"倒计时\",\"value\":\"还有 10 天\",\"mode\":\"countdown\",\"target\":\"2024-2-9\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"mode\":\"timer\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\",\"value\":\"B\",\"mode\":123}"
+  },
+  {
+    "valid": true,
+    "input": "{\"title\":\"年份\",\"value\":\"2026\",\"mode\":\"year\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":123,\"value\":\"B\"}"
+  },
+  {
+    "valid": false,
+    "input": "{title:\"A\",value:\"B\"}"
+  },
+  {
+    "valid": false,
+    "input": "{\"title\":\"A\"}"
+  }
+]

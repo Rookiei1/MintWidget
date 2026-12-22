@@ -1,0 +1,29 @@
+name: iOS Build
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['**.md']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: macos-26
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify Xcode and test cards
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          swiftc Shared/Card.swift Tests/main.swift -o /tmp/cards
+          /tmp/cards
+      - name: Build iPhone app and extension
+        run: |
+          set -eo pipefail
+          which xcodegen || brew install xcodegen
+          xcodegen generate
+          xcodebuild -scheme MintWidget -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee /tmp/ios.log | grep -E 'error:|warning:|BUILD (FAILED|SUCCEEDED)' || { tail -50 /tmp/ios.log; exit 1; }
+          test -x build/Build/Products/Release-iphoneos/MintWidget.app/PlugIns/MintCards.appex/MintCards
