@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   verify:
-    runs-on: ${{ inputs.runner || 'macos-26' }}
+    runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v6
@@ -27,10 +27,15 @@ jobs:
           ruby -c fastlane/Fastfile
           swiftc Shared/Card.swift Tests/main.swift -o /tmp/cards
           /tmp/cards
-      - name: Build iPhone app and extension
+      - name: Generate project
         run: |
           set -eo pipefail
-          which xcodegen || brew install xcodegen
-          xcodegen generate
+          curl -fsSL --retry 3 https://github.com/yonaskolb/XcodeGen/releases/download/2.46.0/xcodegen.zip -o "$RUNNER_TEMP/xcodegen.zip"
+          echo "4d9e34b62172d645eed6457cac13fc222569974098ef4ee9c3368bedf0196806  $RUNNER_TEMP/xcodegen.zip" | shasum -a 256 -c -
+          unzip -q "$RUNNER_TEMP/xcodegen.zip" -d "$RUNNER_TEMP"
+          "$RUNNER_TEMP/xcodegen/bin/xcodegen" generate
+      - name: Compile and check embedded extension
+        run: |
+          set -eo pipefail
           xcodebuild -scheme MintWidget -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tee /tmp/ios.log | grep -E 'error:|warning:|BUILD (FAILED|SUCCEEDED)' || { tail -50 /tmp/ios.log; exit 1; }
           test -x build/Build/Products/Release-iphoneos/MintWidget.app/PlugIns/MintCards.appex/MintCards
