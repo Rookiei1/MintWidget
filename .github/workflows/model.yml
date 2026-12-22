@@ -1,0 +1,18 @@
+name: Card Tests
+on:
+  push:
+    branches: [main]
+    paths: ['Shared/Card.swift', 'Tests/**', '.github/workflows/model.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  cards:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          swiftc Shared/Card.swift Tests/main.swift -o /tmp/cards
+          /tmp/cards
